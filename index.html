@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FEIB RM 智慧試算系統</title>
+    <style>
+        :root {
+            --feib-red: #C1272D;
+            --feib-gold: #B38B4D;
+            --feib-bg: #F8F9FA;
+            --border-radius: 8px;
+        }
+        body { font-family: 'Microsoft JhengHei', sans-serif; background-color: var(--feib-bg); color: #333; line-height: 1.6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: var(--border-radius); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 2px solid var(--feib-gold); padding-bottom: 15px; margin-bottom: 20px; }
+        .warning { color: darkblue; font-weight: bold; font-size: 0.9em; background: #eef; padding: 10px; border-radius: 4px; text-align: center; margin-bottom: 20px; border-left: 5px solid darkblue;}
+        h1, h2 { color: var(--feib-red); }
+        .module { border: 1px solid #ddd; border-radius: var(--border-radius); padding: 20px; margin-bottom: 25px; transition: all 0.3s ease; }
+        .module:hover { border-color: var(--feib-gold); box-shadow: 0 0 10px rgba(179,139,77,0.2); }
+        .form-group { margin-bottom: 15px; display: flex; align-items: center; }
+        .form-group label { flex: 1; font-weight: bold; }
+        .form-group input, .form-group select { flex: 2; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1em; }
+        .result-box { background: #fff8f8; border-left: 5px solid var(--feib-red); padding: 15px; margin-top: 20px; }
+        .highlight { font-size: 1.2em; font-weight: bold; color: var(--feib-red); }
+        .gap-alert { color: #856404; background-color: #fff3cd; padding: 10px; border-radius: 4px; margin-top: 10px; font-size: 0.9em; border-left: 4px solid #ffeeba;}
+        .stage-note { font-size: 0.85em; color: #555; margin-top: 5px; }
+        /* 金邊框架特效 */
+        .golden-frame { border: 2px solid var(--feib-gold); box-shadow: 0 0 15px rgba(179,139,77,0.5); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>遠東國際商業銀行</h1>
+        <h2>RM獎金激勵與獵英計畫 智慧試算系統 (2026)</h2>
+    </div>
+    
+    <div class="warning">
+        ※此為銀行內部機密資料僅限會議使用，請勿外流。
+    </div>
+
+    <!-- 模組一：Incentive-RM 獎金試算 -->
+    <div class="module" id="mod-incentive">
+        <h2>Incentive-RM 季度獎金試算</h2>
+        <div class="form-group">
+            <label>所屬職級：</label>
+            <select id="rm-level" onchange="calculateIncentive()">
+                <option value="CRM1">CRM1</option><option value="CRM2">CRM2</option>
+                <option value="CRM3">CRM3</option><option value="SRM1">SRM1</option>
+                <option value="SRM2">SRM2</option><option value="ERM1">ERM1</option>
+                <option value="ERM2">ERM2</option><option value="ERM3">ERM3</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>新進目標減免：</label>
+            <select id="target-ratio" onchange="calculateIncentive()">
+                <option value="1">無減免 (100% 目標)</option>
+                <option value="0.6">新進試用期 (60% 目標)</option>
+                <option value="0.4">新進試用期 (40% 目標)</option>
+                <option value="0.2">新進試用期 (20% 目標)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>每月薪資 (元)：</label>
+            <input type="number" id="salary" value="50000" oninput="calculateIncentive()">
+        </div>
+        <div class="form-group">
+            <label>季度實際信託收益 (元)：</label>
+            <input type="number" id="trust-rev" value="300000" oninput="calculateIncentive()">
+        </div>
+        <div class="form-group">
+            <label>季度實際非信託收益 (元)：</label>
+            <input type="number" id="nontrust-rev" value="200000" oninput="calculateIncentive()">
+        </div>
+        <div class="form-group">
+            <label>季平均加權評核結果 (0-100分)：</label>
+            <input type="number" id="score" value="85" oninput="calculateIncentive()">
+        </div>
+
+        <div class="result-box">
+            <p><strong>單季基本產能：</strong> <span id="out-capacity">0</span> 元 (月薪 * 2.89 * 3)</p>
+            <p><strong>計績收益：</strong> <span id="out-net-rev">0</span> 元</p>
+            <p><strong>適用獎金率：</strong> <span id="out-rate">0</span>%</p>
+            <p><strong>預估季度獎金：</strong> <span class="highlight" id="out-bonus">0</span> 元</p>
+            <div id="out-gap-incentive" class="gap-alert" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- 模組二：獵英計畫 獎金試算 -->
+    <div class="module golden-frame" id="mod-hunter">
+        <h2>獵英計畫 獎金試算 (NEW NEW 客戶)</h2>
+        <p class="stage-note">適用對象：新報到理專且引薦未在本行開過戶之客戶。</p>
+        <div class="form-group">
+            <label>NEW NEW客戶累積AUM (萬元)：</label>
+            <input type="number" id="aum" value="5000" oninput="calculateHunter()">
+        </div>
+        <div class="result-box">
+            <p><strong>對應獎勵金額：</strong> <span class="highlight" id="out-hunter-bonus">0</span> 元</p>
+            <div id="out-gap-hunter" class="gap-alert" style="display:none;"></div>
+            <hr>
+            <p class="stage-note"><strong>第一階段發放：</strong> 通過試用期者，按期滿當月New AUM累計金額計算。</p>
+            <p class="stage-note"><strong>第二階段發放：</strong> 報到日次月起滿一年，扣除第一階段已領獎金後核發差額。</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 依據手冊 P19-P26 建立各職級提撥級距表 [3][7][8][9][4]
+    const bonusTiers = {
+        'CRM1': [{min: 1531000, rate: 0.115}, {min: 991000, rate: 0.11}, {min: 451000, rate: 0.105}, {min: 181000, rate: 0.075}, {min: 85000, rate: 0.07}],
+        'CRM2': [{min: 3735000, rate: 0.175}, {min: 2805000, rate: 0.16}, {min: 1875000, rate: 0.15}, {min: 945000, rate: 0.135}, {min: 480000, rate: 0.105}, {min: 370000, rate: 0.095}],
+        'CRM3': [{min: 6100000, rate: 0.20}, {min: 4900000, rate: 0.19}, {min: 3700000, rate: 0.17}, {min: 2500000, rate: 0.155}, {min: 1300000, rate: 0.14}, {min: 700000, rate: 0.13}, {min: 497000, rate: 0.11}],
+        'SRM1': [{min: 7885000, rate: 0.225}, {min: 6475000, rate: 0.22}, {min: 5065000, rate: 0.215}, {min: 3655000, rate: 0.205}, {min: 2597000, rate: 0.19}, {min: 1540000, rate: 0.175}, {min: 835000, rate: 0.14}, {min: 652000, rate: 0.115}],
+        'SRM2': [{min: 10766000, rate: 0.235}, {min: 8291000, rate: 0.23}, {min: 6641000, rate: 0.225}, {min: 4991000, rate: 0.215}, {min: 3341000, rate: 0.205}, {min: 1691000, rate: 0.19}, {min: 866000, rate: 0.16}, {min: 693000, rate: 0.135}],
+        'ERM1': [{min: 16783000, rate: 0.25}, {min: 12882000, rate: 0.24}, {min: 9958000, rate: 0.235}, {min: 8008000, rate: 0.23}, {min: 6058000, rate: 0.225}, {min: 4108000, rate: 0.22}, {min: 2158000, rate: 0.205}, {min: 1183000, rate: 0.18}, {min: 930000, rate: 0.16}],
+        'ERM2': [{min: 20599000, rate: 0.26}, {min: 15799000, rate: 0.25}, {min: 12199000, rate: 0.245}, {min: 9799000, rate: 0.24}, {min: 7399000, rate: 0.235}, {min: 4999000, rate: 0.225}, {min: 2599000, rate: 0.22}, {min: 1399000, rate: 0.205}, {min: 1159000, rate: 0.185}],
+        'ERM3': [{min: 24199000, rate: 0.27}, {min: 18799000, rate: 0.26}, {min: 15199000, rate: 0.255}, {min: 11599000, rate: 0.25}, {min: 7999000, rate: 0.24}, {min: 4399000, rate: 0.235}, {min: 2599000, rate: 0.22}, {min: 2239000, rate: 0.20}]
+    };
+
+    // 依據手冊 P13 建立獵英計畫級距表 [5][6] (單位:萬元)
+    const hunterTiers = [
+        {min: 45000, bonus: 370000}, {min: 35000, bonus: 300000}, {min: 25000, bonus: 250000},
+        {min: 20000, bonus: 220000}, {min: 15000, bonus: 150000}, {min: 10000, bonus: 100000},
+        {min: 8000, bonus: 70000}, {min: 5000, bonus: 30000}, {min: 3000, bonus: 10000}
+    ];
+
+    function formatAmt(num) {
+        return Math.round(num).toLocaleString('zh-TW');
+    }
+
+    function calculateIncentive() {
+        const level = document.getElementById('rm-level').value;
+        const salary = Number(document.getElementById('salary').value);
+        const trustRev = Number(document.getElementById('trust-rev').value);
+        const nonTrustRev = Number(document.getElementById('nontrust-rev').value);
+        const score = Number(document.getElementById('score').value);
+        // 新人目標減免比例 (外部要求客製邏輯)
+        const targetRatio = Number(document.getElementById('target-ratio').value); 
+        
+        // P17: 產能計算 [2]
+        const capacity = salary * 2.89 * 3;
+        // P17: 計績收益 = 信託 + 非信託 - 產能 [2]
+        let netRev = (trustRev + nonTrustRev) - capacity;
+        
+        // 套用新人減免邏輯 (目標與產能減免)
+        if(targetRatio < 1.0) {
+            netRev = (trustRev + nonTrustRev) - (capacity * targetRatio);
+        }
+
+        document.getElementById('out-capacity').innerText = formatAmt(capacity * targetRatio);
+        document.getElementById('out-net-rev').innerText = formatAmt(netRev);
+
+        let rate = 0;
+        let nextTierMin = null;
+        let nextTierRate = null;
+
+        if (score < 60) {
+            document.getElementById('out-rate').innerText = '0 (評核未達60分)';
+            document.getElementById('out-bonus').innerText = '0';
+            document.getElementById('out-gap-incentive').style.display = 'block';
+            document.getElementById('out-gap-incentive').innerHTML = '⚠️ <strong>提示：</strong> 季平均評核須大於等於60分方可發放獎金。';
+            return;
+        }
+
+        if (netRev > 0) {
+            const tiers = bonusTiers[level];
+            for (let i = 0; i < tiers.length; i++) {
+                if (netRev >= tiers[i].min) {
+                    rate = tiers[i].rate;
+                    if (i > 0) {
+                        nextTierMin = tiers[i-1].min;
+                        nextTierRate = tiers[i-1].rate;
+                    }
+                    break;
+                }
+            }
+        }
+
+        document.getElementById('out-rate').innerText = (rate * 100).toFixed(1);
+        const bonus = netRev * rate * (score / 100);
+        document.getElementById('out-bonus').innerText = formatAmt(bonus);
+
+        // 條件達成視覺化：計算下一級差距
+        const gapAlert = document.getElementById('out-gap-incentive');
+        if (nextTierMin && rate > 0) {
+            const gap = nextTierMin - netRev;
+            const extraBonus = (nextTierMin * nextTierRate * (score/100)) - bonus;
+            gapAlert.style.display = 'block';
+            gapAlert.innerHTML = `💡 <strong>晉升提示：</strong> 再創造 <strong>${formatAmt(gap)}</strong> 元計績收益，獎金率升至 <strong>${(nextTierRate*100).toFixed(1)}%</strong>，預估總獎金將增加約 <strong>${formatAmt(extraBonus)}</strong> 元！`;
+        } else if (netRev > 0 && rate === 0) {
+             const minThreshold = bonusTiers[level][bonusTiers[level].length-1].min;
+             gapAlert.style.display = 'block';
+             gapAlert.innerHTML = `💡 <strong>門檻提示：</strong> 再創造 <strong>${formatAmt(minThreshold - netRev)}</strong> 元計績收益即可達標領取獎金！`;
+        } else {
+            gapAlert.style.display = 'none';
+        }
+    }
+
+    function calculateHunter() {
+        const aum = Number(document.getElementById('aum').value);
+        const level = document.getElementById('rm-level').value;
+        let bonus = 0;
+        let nextTierAum = null;
+        let nextTierBonus = null;
+
+        // P13 邏輯比對 [5][6]
+        let startIndex = 0; // CRM1~3 0.3億起跳
+        if (level.includes('SRM')) startIndex = 1; // SRM 0.5億起跳
+        if (level.includes('ERM')) startIndex = 2; // ERM 0.8億起跳
+
+        const validTiers = hunterTiers.slice(0, hunterTiers.length - startIndex);
+
+        for (let i = 0; i < validTiers.length; i++) {
+            if (aum >= validTiers[i].min) {
+                bonus = validTiers[i].bonus;
+                if (i > 0) {
+                    nextTierAum = validTiers[i-1].min;
+                    nextTierBonus = validTiers[i-1].bonus;
+                }
+                break;
+            }
+        }
+
+        // 若完全未達標，找第一階
+        if (bonus === 0 && validTiers.length > 0) {
+            nextTierAum = validTiers[validTiers.length-1].min;
+            nextTierBonus = validTiers[validTiers.length-1].bonus;
+        }
+
+        document.getElementById('out-hunter-bonus').innerText = formatAmt(bonus);
+
+        // 差距視覺化
+        const gapAlert = document.getElementById('out-gap-hunter');
+        if (nextTierAum) {
+            const gap = nextTierAum - aum;
+            gapAlert.style.display = 'block';
+            gapAlert.innerHTML = `💡 <strong>晉升提示：</strong> 再累積 <strong>${formatAmt(gap)}</strong> 萬元AUM，總獎勵即可達 <strong>${formatAmt(nextTierBonus)}</strong> 元！`;
+        } else {
+            gapAlert.style.display = 'none';
+        }
+    }
+
+    // Initialize
+    calculateIncentive();
+    calculateHunter();
+</script>
+</body>
+</html>
